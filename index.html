@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galactic Harmony</title>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tone@14.7.58/build/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+        :root {
+            --primary-color: #00e0ff;
+            --secondary-color: #ff00e0;
+            --background-color: #0d0d1a;
+            --accent-color: #ffff00;
+        }
+
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background-color: var(--background-color);
+            color: var(--primary-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            height: 80vh;
+            max-height: 700px;
+            border: 3px solid var(--primary-color);
+            box-shadow: 0 0 20px var(--primary-color);
+            border-radius: 15px;
+            overflow: hidden;
+            background-color: rgba(0, 0, 20, 0.5);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        canvas {
+            background-color: transparent;
+            display: block;
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(13, 13, 26, 0.95);
+            backdrop-filter: blur(5px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+            opacity: 1;
+            transition: opacity 0.5s ease;
+            pointer-events: all;
+        }
+
+        #ui-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #ui-overlay h1 {
+            font-size: clamp(2rem, 5vw, 4rem);
+            margin-bottom: 0.5em;
+            text-shadow: 0 0 10px var(--secondary-color);
+        }
+
+        #ui-overlay p {
+            font-size: clamp(0.9rem, 2vw, 1.2rem);
+            margin-bottom: 2em;
+            line-height: 1.5;
+            max-width: 80%;
+        }
+
+        .button {
+            padding: 15px 30px;
+            font-size: clamp(1rem, 2.5vw, 1.5rem);
+            font-family: 'Orbitron', sans-serif;
+            color: var(--background-color);
+            background: linear-gradient(45deg, var(--primary-color), var(--secondary-color));
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 2px;
+            box-shadow: 0 5px 20px rgba(0, 224, 255, 0.4);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+
+        .button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255, 0, 224, 0.6);
+        }
+
+        .button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.3);
+            transition: left 0.5s ease;
+        }
+
+        .button:hover::before {
+            left: 100%;
+        }
+
+        #score-display {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: clamp(1rem, 2.5vw, 2rem);
+            font-weight: 700;
+            text-shadow: 0 0 5px var(--primary-color);
+            z-index: 10;
+        }
+
+        #beat-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 3px solid var(--accent-color);
+            box-shadow: 0 0 15px var(--accent-color);
+            opacity: 0;
+            transition: transform 0.1s, opacity 0.1s;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        #beat-indicator.pulse {
+            animation: beatPulse 0.3s ease-out forwards;
+        }
+
+        @keyframes beatPulse {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; }
+        }
+
+        #message-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            border: 2px solid var(--accent-color);
+            color: var(--accent-color);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 0 10px var(--accent-color);
+            z-index: 100;
+            display: none;
+        }
+
+        #message-box h2 {
+            margin: 0 0 10px 0;
+            font-size: clamp(1.2rem, 3vw, 2rem);
+        }
+
+        #message-box p {
+            margin: 0;
+            font-size: clamp(0.8rem, 2vw, 1.2rem);
+        }
+
+        #loading-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 1.5em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 101;
+        }
+
+        #loading-indicator::after {
+            content: '';
+            width: 40px;
+            height: 40px;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-top: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading-indicator">
+        Loading...
+    </div>
+
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        <div id="score-display">Score: 0</div>
+        <div id="beat-indicator"></div>
+        <div id="ui-overlay">
+            <div id="start-screen">
+                <h1>Galactic Harmony</h1>
+                <p>
+                    Align your shots with the music's beat to destroy the incoming Harmony Fragments.
+                    <br>
+                    Timing is everything! A visual pulse will indicate when to fire.
+                </p>
+                <button id="start-button" class="button">Start Game</button>
+            </div>
+            <div id="game-over-screen" style="display: none;">
+                <h1>Game Over</h1>
+                <p>You failed to restore balance to the galaxy.</p>
+                <p id="final-score"></p>
+                <button id="restart-button" class="button">Play Again</button>
+            </div>
+        </div>
+        <div id="message-box">
+            <h2></h2>
+            <p></p>
+        </div>
+    </div>
+
+    <script>
+        $(document).ready(function() {
+            // --- Game State & Canvas Setup ---
+            const canvas = document.getElementById('game-canvas');
+            const ctx = canvas.getContext('2d');
+            const $gameContainer = $('#game-container');
+            const $uiOverlay = $('#ui-overlay');
+            const $startButton = $('#start-button');
+            const $restartButton = $('#restart-button');
+            const $scoreDisplay = $('#score-display');
+            const $beatIndicator = $('#beat-indicator');
+            const $messageBox = $('#message-box');
+            const $loadingIndicator = $('#loading-indicator');
+
+            let animationFrameId;
+            let gameRunning = false;
+            let score = 0;
+            let player = {};
+            let projectiles = [];
+            let enemies = [];
+            let powerUps = [];
+
+            let mouse = { x: 0, y: 0, down: false };
+            let touch = { x: 0, y: 0, active: false };
+
+            let lastShotTime = 0;
+            const shotCooldown = 200; // milliseconds
+            let canShootOnBeat = false;
+            let lastBeatTime = 0;
+
+            const enemySpawnRate = 1000; // milliseconds
+            let lastEnemySpawn = 0;
+            let difficultyMultiplier = 1;
+
+            let showMessageTimer = null;
+
+            // --- Tone.js Music & Rhythm Setup ---
+            const synth = new Tone.Synth({
+                oscillator: { type: 'sine' },
+                envelope: {
+                    attack: 0.005,
+                    decay: 0.1,
+                    sustain: 0.3,
+                    release: 1
+                }
+            }).toDestination();
+
+            const drumSynth = new Tone.MembraneSynth().toDestination();
+            const bassSynth = new Tone.FMSynth({
+                harmonicity: 3.01,
+                modulationIndex: 14,
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.02, decay: 0.8, sustain: 0.1, release: 0.1 },
+                modulation: { type: 'square' }
+            }).toDestination();
+
+            // A simple repeating sequence for the beat
+            const beatSequence = new Tone.Sequence((time, note) => {
+                drumSynth.triggerAttackRelease('C1', '8n', time);
+                $beatIndicator.addClass('pulse');
+                setTimeout(() => {
+                    $beatIndicator.removeClass('pulse');
+                }, 300);
+                canShootOnBeat = true;
+                lastBeatTime = Date.now();
+                setTimeout(() => {
+                    canShootOnBeat = false;
+                }, 100);
+            }, ['C1', 'C1', 'C1', 'C1']).start(0);
+
+            // A more melodic sequence
+            const melodySequence = new Tone.Sequence((time, note) => {
+                synth.triggerAttackRelease(note, '8n', time);
+            }, ['C4', 'E4', 'G4', 'A4', 'G4', 'E4', 'F4', 'D4']).start(0);
+
+            // Bassline sequence
+            const bassSequence = new Tone.Sequence((time, note) => {
+                bassSynth.triggerAttackRelease(note, '4n', time);
+            }, ['C2', 'G2', 'A#2', 'F2']).start(0);
+
+            Tone.Transport.bpm.value = 120;
+            Tone.Transport.loop = true;
+            Tone.Transport.loopEnd = '2m';
+            
+            // --- Game Objects ---
+            function createPlayer() {
+                return {
+                    x: canvas.width / 2,
+                    y: canvas.height - 50,
+                    size: 15,
+                    speed: 5,
+                    color: 'var(--primary-color)',
+                    draw: function() {
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                        ctx.fillStyle = this.color;
+                        ctx.shadowColor = this.color;
+                        ctx.shadowBlur = 15;
+                        ctx.fill();
+                        ctx.shadowBlur = 0; // Reset shadow for other objects
+                    }
+                };
+            }
+
+            function createProjectile(x, y) {
+                return {
+                    x: x,
+                    y: y,
+                    size: 5,
+                    speed: 7,
+                    color:' var(--accent-color)',
+                    draw: function() {
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                        ctx.fillStyle = this.color;
+                        ctx.shadowColor = this.color;
+                        ctx.shadowBlur = 10;
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                    },
+                    update: function() {
+                        this.y -= this.speed;
+                    }
+                };
+            }
+
+            function createEnemy() {
+                const types = ['normal', 'fast', 'tank'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                let size, speed, color, health;
+
+                switch (type) {
+                    case 'normal':
+                        size = 12;
+                        speed = 1 + (Math.random() * difficultyMultiplier * 0.5);
+                        color = 'var(--secondary-color)';
+                        health = 1;
+                        break;
+                    case 'fast':
+                        size = 8;
+                        speed = 2 + (Math.random() * difficultyMultiplier * 0.7);
+                        color = '#ff9900';
+                        health = 1;
+                        break;
+                    case 'tank':
+                        size = 20;
+                        speed = 0.5 + (Math.random() * difficultyMultiplier * 0.2);
+                        color = '#ff0000';
+                        health = 3;
+                        break;
+                }
+                
+                return {
+                    x: Math.random() * (canvas.width - size * 2) + size,
+                    y: -size,
+                    size: size,
+                    speed: speed,
+                    color: color,
+                    health: health,
+                    draw: function() {
+                        ctx.fillStyle = this.color;
+                        ctx.shadowColor = this.color;
+                        ctx.shadowBlur = 10;
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+
+                        // Draw health bar for tank
+                        if (type === 'tank') {
+                            ctx.fillStyle = 'red';
+                            const barWidth = this.size * 1.5;
+                            const barHeight = 4;
+                            const currentHealthWidth = (this.health / 3) * barWidth;
+                            ctx.fillRect(this.x - barWidth / 2, this.y - this.size - 8, barWidth, barHeight);
+                            ctx.fillStyle = 'lime';
+                            ctx.fillRect(this.x - barWidth / 2, this.y - this.size - 8, currentHealthWidth, barHeight);
+                        }
+                    },
+                    update: function() {
+                        this.y += this.speed;
+                    }
+                };
+            }
+
+            // --- Game Logic ---
+            function resizeCanvas() {
+                const rect = $gameContainer[0].getBoundingClientRect();
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+                // Update player position on resize
+                player.x = canvas.width / 2;
+                player.y = canvas.height - 50;
+            }
+            window.addEventListener('resize', resizeCanvas);
+
+            function showMessageBox(title, message, duration = 3000) {
+                $messageBox.find('h2').text(title);
+                $messageBox.find('p').text(message);
+                $messageBox.fadeIn();
+
+                clearTimeout(showMessageTimer);
+                showMessageTimer = setTimeout(() => {
+                    $messageBox.fadeOut();
+                }, duration);
+            }
+
+            function update() {
+                // Player movement
+                let targetX = mouse.x;
+                if (touch.active) {
+                    targetX = touch.x;
+                }
+                player.x += (targetX - player.x) * 0.1;
+
+                // Projectiles update
+                projectiles.forEach(p => p.update());
+                projectiles = projectiles.filter(p => p.y > 0);
+
+                // Enemies update and spawn
+                enemies.forEach(e => e.update());
+                enemies = enemies.filter(e => e.y < canvas.height + e.size);
+
+                const now = Date.now();
+                if (now - lastEnemySpawn > enemySpawnRate / difficultyMultiplier) {
+                    enemies.push(createEnemy());
+                    lastEnemySpawn = now;
+                }
+
+                // Collision detection
+                projectiles.forEach((p, pIndex) => {
+                    enemies.forEach((e, eIndex) => {
+                        const dist = Math.hypot(p.x - e.x, p.y - e.y);
+                        if (dist - p.size - e.size < 1) {
+                            e.health--;
+                            projectiles.splice(pIndex, 1);
+                            if (e.health <= 0) {
+                                score += 10;
+                                enemies.splice(eIndex, 1);
+                                difficultyMultiplier += 0.05;
+                            }
+                        }
+                    });
+                });
+
+                // Player-enemy collision
+                enemies.forEach(e => {
+                    const dist = Math.hypot(player.x - e.x, player.y - e.y);
+                    if (dist - player.size - e.size < 1) {
+                        gameOver();
+                    }
+                });
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                player.draw();
+                projectiles.forEach(p => p.draw());
+                enemies.forEach(e => e.draw());
+            }
+
+            function gameLoop() {
+                if (!gameRunning) return;
+                update();
+                draw();
+                $scoreDisplay.text(`Score: ${score}`);
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+
+            function shoot() {
+                const now = Date.now();
+                // Check if on-beat shot is enabled and within a reasonable time frame of the beat
+                if (gameRunning && canShootOnBeat) {
+                    projectiles.push(createProjectile(player.x, player.y));
+                    canShootOnBeat = false; // Prevents spamming on a single beat
+                    score += 5; // Bonus points for shooting on beat
+                } else if (gameRunning && now - lastShotTime > shotCooldown) {
+                     projectiles.push(createProjectile(player.x, player.y));
+                     lastShotTime = now;
+                }
+            }
+
+            function startGame() {
+                $uiOverlay.addClass('hidden');
+                $loadingIndicator.hide();
+                $scoreDisplay.show();
+                gameRunning = true;
+                score = 0;
+                projectiles = [];
+                enemies = [];
+                difficultyMultiplier = 1;
+                player = createPlayer();
+                
+                // Start music and game loop
+                Tone.start();
+                Tone.Transport.start();
+                gameLoop();
+            }
+
+            function gameOver() {
+                gameRunning = false;
+                Tone.Transport.stop();
+                cancelAnimationFrame(animationFrameId);
+
+                $('#final-score').text(`Final Score: ${score}`);
+                $('#game-over-screen').show();
+                $('#start-screen').hide();
+                $uiOverlay.removeClass('hidden');
+            }
+
+            // --- Event Listeners ---
+            canvas.addEventListener('mousemove', (e) => {
+                if (!gameRunning) return;
+                mouse.x = e.clientX - canvas.getBoundingClientRect().left;
+            });
+
+            canvas.addEventListener('mousedown', (e) => {
+                if (!gameRunning) return;
+                mouse.down = true;
+                shoot();
+            });
+
+            canvas.addEventListener('mouseup', () => {
+                if (!gameRunning) return;
+                mouse.down = false;
+            });
+
+            // Touch events for mobile
+            canvas.addEventListener('touchstart', (e) => {
+                if (!gameRunning) return;
+                touch.active = true;
+                const rect = canvas.getBoundingClientRect();
+                touch.x = e.touches[0].clientX - rect.left;
+                e.preventDefault();
+                shoot();
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (!gameRunning) return;
+                const rect = canvas.getBoundingClientRect();
+                touch.x = e.touches[0].clientX - rect.left;
+                e.preventDefault();
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', () => {
+                if (!gameRunning) return;
+                touch.active = false;
+            });
+
+            $startButton.on('click', startGame);
+            $restartButton.on('click', () => {
+                $('#game-over-screen').hide();
+                $('#start-screen').show();
+                startGame();
+            });
+
+            // Initial setup
+            resizeCanvas();
+            $loadingIndicator.hide();
+            $scoreDisplay.hide();
+            $('#game-over-screen').hide();
+        });
+    </script>
+</body>
+</html>
